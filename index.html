@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Grand Prix Bus 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: #121212;
+            color: #ffffff;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #selection-screen, #victory-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(18, 18, 18, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        #victory-screen {
+            display: none;
+        }
+
+        h1 {
+            font-size: 3rem;
+            color: #ff6b00;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        p {
+            font-size: 1.2rem;
+            color: #ccc;
+            margin-bottom: 30px;
+        }
+
+        .drivers-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            max-width: 800px;
+        }
+
+        .driver-card {
+            background: #1e1e1e;
+            border: 2px solid #333;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .driver-card:hover {
+            border-color: #ff6b00;
+            transform: translateY(-5px);
+            background: #2a2a2a;
+        }
+
+        .driver-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin: 0 auto 10px;
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .hud-row {
+            display: flex;
+            gap: 15px;
+        }
+
+        .hud-card {
+            background: rgba(0, 0, 0, 0.75);
+            border: 1px solid rgba(255, 107, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        #minimap-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 120px;
+            height: 250px;
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid #ff6b00;
+            border-radius: 8px;
+            z-index: 5;
+            padding: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #minimap-canvas {
+            width: 100%;
+            height: 100%;
+            background: #222;
+            border-radius: 4px;
+        }
+
+        #leaderboard {
+            position: absolute;
+            top: 280px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.75);
+            border: 1px solid rgba(255, 107, 0, 0.5);
+            padding: 15px;
+            border-radius: 8px;
+            min-width: 180px;
+            z-index: 5;
+        }
+
+        #leaderboard h3 {
+            color: #ff6b00;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+        }
+
+        #leaderboard ol {
+            padding-left: 20px;
+            font-size: 0.85rem;
+        }
+
+        #controls-info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px 15px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            color: #aaa;
+            pointer-events: none;
+        }
+
+        .btn-restart {
+            margin-top: 20px;
+            padding: 12px 30px;
+            background: #ff6b00;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-restart:hover {
+            background: #e65c00;
+        }
+    </style>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="selection-screen">
+            <h1>Grand Prix Bus - Ville</h1>
+            <p>Sélectionnez votre chauffeur de bus :</p>
+            <div class="drivers-grid" id="drivers-grid"></div>
+        </div>
+
+        <div id="victory-screen">
+            <h1 id="winner-title">FIN DE LA COURSE !</h1>
+            <p id="winner-desc">Vainqueur : -</p>
+            <button class="btn-restart" onclick="location.reload()">Recommencer la course</button>
+        </div>
+
+        <div id="hud">
+            <div class="hud-row">
+                <div class="hud-card" id="hud-pos">POS : 1 / 7</div>
+                <div class="hud-card" id="hud-dist">DISTANCE : 0 / 3600 m</div>
+            </div>
+            <div class="hud-row">
+                <div class="hud-card" id="hud-speed">0 KM/H</div>
+            </div>
+        </div>
+
+        <div id="minimap-container">
+            <canvas id="minimap-canvas" width="110" height="240"></canvas>
+        </div>
+
+        <div id="leaderboard">
+            <h3>Classement</h3>
+            <ol id="leaderboard-list"></ol>
+        </div>
+
+        <div id="controls-info">Contrôles : Z / Flèche Haut (Accélérer), S / Flèche Bas (Freiner), Q/D (Ajuster la voie)</div>
+    </div>
+
+    <script>
+        const driversList = [
+            { id: 'jonkesta', name: 'Jonkesta', color: 0xe74c3c, hexColor: '#e74c3c' },
+            { id: 'dorcas', name: 'Dorcas', color: 0x9b59b6, hexColor: '#9b59b6' },
+            { id: 'raissa', name: 'Raïssa', color: 0x3498db, hexColor: '#3498db' },
+            { id: 'sephora', name: 'Sephora', color: 0xe67e22, hexColor: '#e67e22' },
+            { id: 'patricia', name: 'Patricia', color: 0x2ecc71, hexColor: '#2ecc71' },
+            { id: 'gloire', name: 'Gloire', color: 0xf1c40f, hexColor: '#f1c40f' },
+            { id: 'nathanael', name: 'Nathanaël', color: 0x1abc9c, hexColor: '#1abc9c' }
+        ];
+
+        const FINISH_LINE_Z = -3600;
+        const ROAD_WIDTH = 60;
+        
+        const BUS_WIDTH = 5.5;
+        const BUS_LENGTH = 11.0;
+
+        let selectedDriver = null;
+        let gameFinished = false;
+
+        const driversGrid = document.getElementById('drivers-grid');
+        driversList.forEach(driver => {
+            const card = document.createElement('div');
+            card.className = 'driver-card';
+            card.innerHTML = `
+                <div class="driver-avatar" style="background-color: ${driver.hexColor}"></div>
+                <h3>${driver.name}</h3>
+            `;
+            card.onclick = () => startGame(driver);
+            driversGrid.appendChild(card);
+        });
+
+        let scene, camera, renderer;
+        let speed = 0;
+        let playerPosX = 0;
+        const keys = {};
+
+        let racers = [];
+        let sharedBusModel = null;
+        let minimapCtx = null;
+
+        function initScene() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87ceeb);
+            scene.fog = new THREE.FogExp2(0x87ceeb, 0.001);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2500);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('game-container').appendChild(renderer.domElement);
+
+            const mapCanvas = document.getElementById('minimap-canvas');
+            minimapCtx = mapCanvas.getContext('2d');
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
+            scene.add(ambientLight);
+
+            const sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            sunLight.position.set(100, 200, 100);
+            scene.add(sunLight);
+
+            // Route
+            const trackGeo = new THREE.PlaneGeometry(ROAD_WIDTH, 4200);
+            const trackMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b });
+            const track = new THREE.Mesh(trackGeo, trackMat);
+            track.rotation.x = -Math.PI / 2;
+            track.position.set(0, 0, -1800);
+            scene.add(track);
+
+            // Sol
+            const grassGeo = new THREE.PlaneGeometry(2000, 4200);
+            const grassMat = new THREE.MeshBasicMaterial({ color: 0x444444 });
+            const grass = new THREE.Mesh(grassGeo, grassMat);
+            grass.rotation.x = -Math.PI / 2;
+            grass.position.set(0, -0.1, -1800);
+            scene.add(grass);
+
+            // Lignes de marquage
+            for (let z = 100; z > FINISH_LINE_Z - 300; z -= 35) {
+                const lineGeo = new THREE.PlaneGeometry(0.8, 12);
+                const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const line = new THREE.Mesh(lineGeo, lineMat);
+                line.rotation.x = -Math.PI / 2;
+                line.position.set(0, 0.01, z);
+                scene.add(line);
+            }
+
+            createCityDecoration();
+
+            // Ligne d'arrivée
+            const finishLineGeo = new THREE.PlaneGeometry(ROAD_WIDTH, 15);
+            const canvas = document.createElement('canvas');
+            canvas.width = 128; canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            for(let x=0; x<8; x++) {
+                for(let y=0; y<2; y++) {
+                    ctx.fillStyle = (x+y)%2 === 0 ? '#ffffff' : '#000000';
+                    ctx.fillRect(x*16, y*16, 16, 16);
+                }
+            }
+            const finishTex = new THREE.CanvasTexture(canvas);
+            finishTex.wrapS = THREE.RepeatWrapping; finishTex.wrapT = THREE.RepeatWrapping;
+            finishTex.repeat.set(6, 1);
+            const finishMat = new THREE.MeshBasicMaterial({ map: finishTex, side: THREE.DoubleSide });
+            const finishLine = new THREE.Mesh(finishLineGeo, finishMat);
+            finishLine.rotation.x = -Math.PI / 2;
+            finishLine.position.set(0, 0.02, FINISH_LINE_Z);
+            scene.add(finishLine);
+
+            const loader = new THREE.GLTFLoader();
+
+            // Chargement Bus uniquement
+            loader.load('International Harvester S-Series.glb', function (gltf) {
+                sharedBusModel = gltf.scene;
+                sharedBusModel.scale.set(0.12, 0.12, 0.12);
+                sharedBusModel.rotation.y = -Math.PI / 2; 
+
+                setupRacers();
+            }, undefined, function (error) {
+                setupRacers();
+            });
+
+            window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; keys[e.code] = true; });
+            window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; keys[e.code] = false; });
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function createCityDecoration() {
+            const buildingColors = [0x444444, 0x556677, 0x887766, 0x334455, 0x777777];
+            
+            for (let z = 100; z > FINISH_LINE_Z - 200; z -= 50) {
+                [-55, 55].forEach(xSide => {
+                    const height = 30 + Math.random() * 40;
+                    const width = 22;
+                    const depth = 30;
+                    
+                    const geo = new THREE.BoxGeometry(width, height, depth);
+                    const mat = new THREE.MeshBasicMaterial({ 
+                        color: buildingColors[Math.floor(Math.random() * buildingColors.length)] 
+                    });
+                    const bldg = new THREE.Mesh(geo, mat);
+                    bldg.position.set(xSide + (xSide > 0 ? width/2 : -width/2), height/2, z);
+                    scene.add(bldg);
+                });
+            }
+        }
+
+        function createColoredBus(colorHex) {
+            const group = new THREE.Group();
+            if (sharedBusModel) {
+                const busClone = sharedBusModel.clone();
+                busClone.traverse((child) => {
+                    if (child.isMesh) {
+                        child.material = child.material.clone();
+                        child.material.color.setHex(colorHex);
+                    }
+                });
+                group.add(busClone);
+            } else {
+                const geo = new THREE.BoxGeometry(BUS_WIDTH, 4, BUS_LENGTH);
+                const mat = new THREE.MeshStandardMaterial({ color: colorHex });
+                group.add(new THREE.Mesh(geo, mat));
+            }
+            return group;
+        }
+
+        function setupRacers() {
+            const startPositionsX = [-22, -15, -8, 0, 8, 15, 22];
+
+            driversList.forEach((driver, idx) => {
+                const isPlayer = (driver.id === selectedDriver.id);
+                const busGroup = createColoredBus(driver.color);
+                
+                scene.add(busGroup);
+
+                const startX = startPositionsX[idx];
+                const startZ = 0;
+                
+                busGroup.position.set(startX, 0, startZ);
+
+                const racerObj = {
+                    driver: driver,
+                    isPlayer: isPlayer,
+                    group: busGroup,
+                    speed: 0,
+                    xPos: startX,
+                    zPos: startZ,
+                    aiSpeedMax: 0.52 + Math.random() * 0.10
+                };
+
+                racers.push(racerObj);
+                if (isPlayer) {
+                    playerPosX = startX;
+                }
+            });
+        }
+
+        function startGame(driver) {
+            selectedDriver = driver;
+            document.getElementById('selection-screen').style.display = 'none';
+            initScene();
+            animate();
+        }
+
+        function checkCollisions() {
+            for (let i = 0; i < racers.length; i++) {
+                for (let j = i + 1; j < racers.length; j++) {
+                    const r1 = racers[i];
+                    const r2 = racers[j];
+
+                    const dx = Math.abs(r1.xPos - r2.xPos);
+                    const dz = Math.abs(r1.zPos - r2.zPos);
+
+                    if (dx < BUS_WIDTH && dz < BUS_LENGTH) {
+                        const overlapX = BUS_WIDTH - dx;
+                        const overlapZ = BUS_LENGTH - dz;
+
+                        if (overlapX < overlapZ) {
+                            if (r1.xPos < r2.xPos) {
+                                r1.xPos -= overlapX / 2;
+                                r2.xPos += overlapX / 2;
+                            } else {
+                                r1.xPos += overlapX / 2;
+                                r2.xPos -= overlapX / 2;
+                            }
+                        } else {
+                            if (r1.zPos < r2.zPos) {
+                                r1.zPos -= overlapZ / 2;
+                                r2.zPos += overlapZ / 2;
+                            } else {
+                                r1.zPos += overlapZ / 2;
+                                r2.zPos -= overlapZ / 2;
+                            }
+
+                            if (r1.isPlayer) speed *= 0.5;
+                            if (r2.isPlayer) speed *= 0.5;
+                        }
+                    }
+                }
+            }
+        }
+
+        function updateMinimap() {
+            if (!minimapCtx) return;
+            const w = 110;
+            const h = 240;
+
+            minimapCtx.clearRect(0, 0, w, h);
+
+            minimapCtx.fillStyle = '#444';
+            minimapCtx.fillRect(w / 2 - 15, 10, 30, h - 20);
+
+            minimapCtx.fillStyle = '#fff';
+            minimapCtx.fillRect(w / 2 - 15, h - 20, 30, 2);
+            minimapCtx.fillStyle = '#ff6b00';
+            minimapCtx.fillRect(w / 2 - 15, 10, 30, 3);
+
+            racers.forEach(racer => {
+                const mapY = (1 - (racer.zPos / FINISH_LINE_Z)) * (h - 30) + 10;
+                const mapX = (racer.xPos / (ROAD_WIDTH / 2)) * 12 + (w / 2);
+
+                minimapCtx.beginPath();
+                minimapCtx.arc(mapX, mapY, racer.isPlayer ? 5 : 3.5, 0, Math.PI * 2);
+                minimapCtx.fillStyle = racer.isPlayer ? '#ff6b00' : racer.driver.hexColor;
+                minimapCtx.fill();
+                minimapCtx.strokeStyle = '#ffffff';
+                minimapCtx.lineWidth = 1;
+                minimapCtx.stroke();
+            });
+        }
+
+        function updateGame() {
+            if (gameFinished || racers.length === 0) return;
+
+            const player = racers.find(r => r.isPlayer);
+            if (player) {
+                const isAccelerating = keys['z'] || keys['w'] || keys['arrowup'] || keys['KeyW'] || keys['KeyZ'];
+                const isBraking = keys['s'] || keys['arrowdown'] || keys['KeyS'];
+                const isTurningLeft = keys['q'] || keys['a'] || keys['arrowleft'] || keys['KeyQ'] || keys['KeyA'];
+                const isTurningRight = keys['d'] || keys['arrowright'] || keys['KeyD'];
+
+                if (isAccelerating) {
+                    speed = Math.min(speed + 0.008, 0.62);
+                } else if (isBraking) {
+                    speed = Math.max(speed - 0.01, -0.2);
+                } else {
+                    speed *= 0.98;
+                }
+
+                if (isTurningLeft) playerPosX = Math.max(playerPosX - 0.25, -ROAD_WIDTH / 2 + 3);
+                if (isTurningRight) playerPosX = Math.min(playerPosX + 0.25, ROAD_WIDTH / 2 - 3);
+
+                player.zPos -= speed * 2;
+                player.xPos = playerPosX;
+
+                camera.position.x = player.xPos;
+                camera.position.y = 8;
+                camera.position.z = player.zPos + 22;
+                camera.lookAt(player.xPos, 2.5, player.zPos - 10);
+
+                const displaySpeed = Math.abs(Math.round(speed * 180));
+                const distProgress = Math.min(Math.round(-player.zPos), Math.abs(FINISH_LINE_Z));
+                document.getElementById('hud-speed').innerText = `${displaySpeed} KM/H`;
+                document.getElementById('hud-dist').innerText = `DISTANCE : ${distProgress} / ${Math.abs(FINISH_LINE_Z)} m`;
+            }
+
+            racers.forEach(racer => {
+                if (!racer.isPlayer) {
+                    racer.zPos -= racer.aiSpeedMax * 1.1;
+                }
+            });
+
+            checkCollisions();
+
+            racers.forEach(racer => {
+                racer.group.position.x = racer.xPos;
+                racer.group.position.z = racer.zPos;
+
+                if (racer.isPlayer) playerPosX = racer.xPos;
+
+                if (racer.zPos <= FINISH_LINE_Z && !gameFinished) {
+                    triggerVictory(racer.driver);
+                }
+            });
+
+            racers.sort((a, b) => a.zPos - b.zPos);
+
+            const leaderboardList = document.getElementById('leaderboard-list');
+            leaderboardList.innerHTML = '';
+            
+            racers.forEach((racer, index) => {
+                const li = document.createElement('li');
+                li.innerText = `${racer.driver.name} ${racer.isPlayer ? '(Vous)' : ''}`;
+                if (racer.isPlayer) {
+                    li.style.color = '#ff6b00';
+                    li.style.fontWeight = 'bold';
+                    document.getElementById('hud-pos').innerText = `POS : ${index + 1} / ${racers.length}`;
+                }
+                leaderboardList.appendChild(li);
+            });
+
+            updateMinimap();
+        }
+
+        function triggerVictory(winnerDriver) {
+            gameFinished = true;
+            document.getElementById('victory-screen').style.display = 'flex';
+            document.getElementById('winner-title').innerText = winnerDriver.name === selectedDriver.name ? "VICTOIRE !" : "FIN DE COURSE";
+            document.getElementById('winner-desc').innerText = `Le vainqueur de la course est : ${winnerDriver.name}`;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            updateGame();
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+    </script>
+</body>
+</html>
